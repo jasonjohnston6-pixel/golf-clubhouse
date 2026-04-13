@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⛳ Golf Clubhouse</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --green-deep:#1a3a2a;--green-mid:#2d5a3d;--green-light:#4a8c5c;
+    --green-pale:#e8f2ec;--gold:#c9a84c;--gold-light:#e8c96e;--gold-pale:#faf5e8;
+    --cream:#f7f3ea;--white:#ffffff;--text-dark:#1a2018;--text-mid:#3a4a38;--text-light:#7a8c78;
+    --red-team:#8b1a1a;--blue-team:#1a2a6b;
+    --shadow:0 4px 24px rgba(26,58,42,0.13);--shadow-lg:0 8px 40px rgba(26,58,42,0.18);
+    --radius:12px;--radius-lg:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Libre Baskerville',Georgia,serif;background:var(--green-deep);min-height:100vh;color:var(--text-dark);}
+  #root{min-height:100vh;display:flex;flex-direction:column;}
+
+  /* SETUP */
+  .setup-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:28px 16px;background:linear-gradient(135deg,var(--green-deep),#0a1f10);}
+  .setup-card{background:var(--white);border-radius:var(--radius-lg);padding:32px;max-width:540px;width:100%;box-shadow:var(--shadow-lg);}
+  .setup-logo{font-family:'Playfair Display',serif;font-size:1.9rem;font-weight:900;color:var(--gold);text-align:center;margin-bottom:4px;}
+  .setup-sub{text-align:center;color:var(--text-light);font-size:0.83rem;margin-bottom:24px;}
+  .setup-step{background:var(--green-pale);border-radius:10px;padding:13px 15px;margin-bottom:10px;}
+  .setup-step-num{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--gold);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;font-weight:700;}
+  .setup-step p{font-size:0.81rem;color:var(--text-mid);line-height:1.65;}
+  .setup-step strong{color:var(--green-deep);}
+  .setup-step em{color:var(--green-mid);font-style:normal;font-weight:700;}
+  .setup-fields{display:flex;flex-direction:column;gap:10px;margin:18px 0;}
+
+  /* HEADER */
+  .app-header{background:linear-gradient(135deg,var(--green-deep) 0%,#0f2619 100%);border-bottom:3px solid var(--gold);position:sticky;top:0;z-index:100;}
+  .header-inner{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;max-width:1200px;margin:0 auto;flex-wrap:wrap;gap:8px;}
+  .app-title{font-family:'Playfair Display',serif;font-size:clamp(1rem,4vw,1.5rem);font-weight:900;color:var(--gold);display:flex;align-items:center;gap:8px;white-space:nowrap;}
+  .sync-dot{width:8px;height:8px;border-radius:50%;background:#4caf50;display:inline-block;box-shadow:0 0 6px #4caf50;}
+  .sync-dot.offline{background:#e53e3e;box-shadow:0 0 6px #e53e3e;}
+  .sync-dot.syncing{background:var(--gold);box-shadow:0 0 6px var(--gold);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+
+  /* NAV */
+  .nav-tabs{display:flex;gap:2px;background:rgba(255,255,255,0.06);border-radius:10px;padding:3px;overflow-x:auto;}
+  .nav-tab{background:none;border:none;cursor:pointer;padding:6px 10px;border-radius:7px;font-family:'Libre Baskerville',serif;font-size:0.73rem;color:rgba(255,255,255,0.52);transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:4px;}
+  .nav-tab:hover{color:var(--gold-light);background:rgba(255,255,255,0.08);}
+  .nav-tab.active{background:var(--gold);color:var(--green-deep);font-weight:700;}
+
+  /* MAIN */
+  .main-content{flex:1;background:var(--cream);max-width:1200px;width:100%;margin:0 auto;}
+  .page{padding:18px;animation:fadeIn 0.2s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+  /* CARDS */
+  .card{background:var(--white);border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:18px;margin-bottom:14px;}
+  .card-title{font-family:'Playfair Display',serif;font-size:1.08rem;font-weight:700;color:var(--green-deep);margin-bottom:13px;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--green-pale);padding-bottom:10px;flex-wrap:wrap;}
+  .section-badge{background:var(--gold);color:var(--green-deep);font-size:0.65rem;font-weight:700;padding:2px 7px;border-radius:20px;font-family:'DM Mono',monospace;}
+
+  /* TEAM */
+  .team-sa{background:var(--red-team);color:#fff;padding:2px 8px;border-radius:20px;font-size:0.69rem;font-weight:700;font-family:'DM Mono',monospace;display:inline-block;}
+  .team-zim{background:var(--blue-team);color:#fff;padding:2px 8px;border-radius:20px;font-size:0.69rem;font-weight:700;font-family:'DM Mono',monospace;display:inline-block;}
+
+  /* TABLES */
+  .data-table{width:100%;border-collapse:collapse;font-size:0.83rem;}
+  .data-table th{background:var(--green-deep);color:var(--gold);padding:8px 10px;text-align:left;font-family:'DM Mono',monospace;font-size:0.67rem;letter-spacing:0.06em;text-transform:uppercase;}
+  .data-table th:first-child{border-radius:8px 0 0 0;}
+  .data-table th:last-child{border-radius:0 8px 0 0;}
+  .data-table td{padding:8px 10px;border-bottom:1px solid var(--green-pale);vertical-align:middle;}
+  .data-table tr:hover td{background:var(--green-pale);}
+  .data-table tr.hl-gold td{background:#fffbe8;}
+  .rank{font-family:'DM Mono',monospace;font-weight:700;color:var(--text-light);font-size:0.77rem;}
+  .r1{color:var(--gold)!important;}.r2{color:#999!important;}.r3{color:#cd7f32!important;}
+
+  /* INPUTS */
+  .form-group{display:flex;flex-direction:column;gap:4px;}
+  .form-group label{font-size:0.69rem;color:var(--text-light);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.05em;}
+  input[type="text"],input[type="number"],select{border:1.5px solid #d4e4d4;border-radius:8px;padding:7px 10px;font-family:'Libre Baskerville',serif;font-size:0.86rem;color:var(--text-dark);background:#fff;transition:border-color 0.2s;outline:none;width:100%;}
+  input:focus,select:focus{border-color:var(--green-light);box-shadow:0 0 0 3px rgba(74,140,92,0.12);}
+  input.err{border-color:#e53e3e!important;}
+  .cur-wrap{position:relative;}
+  .cur-wrap .sym{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text-light);font-size:0.84rem;font-family:'DM Mono',monospace;pointer-events:none;}
+  .cur-wrap input{padding-left:20px;}
+
+  /* BUTTONS */
+  .btn{border:none;border-radius:8px;padding:8px 15px;font-family:'Libre Baskerville',serif;font-size:0.82rem;cursor:pointer;transition:all 0.16s;font-weight:700;display:inline-flex;align-items:center;gap:5px;}
+  .btn-primary{background:var(--green-mid);color:#fff;}
+  .btn-primary:hover{background:var(--green-deep);transform:translateY(-1px);box-shadow:0 4px 12px rgba(45,90,61,0.3);}
+  .btn-gold{background:var(--gold);color:var(--green-deep);}
+  .btn-gold:hover{background:var(--gold-light);transform:translateY(-1px);}
+  .btn-danger{background:#e53e3e;color:#fff;}
+  .btn-danger:hover{background:#c53030;}
+  .btn-sm{padding:4px 10px;font-size:0.73rem;}
+  .btn-outline{background:transparent;border:1.5px solid var(--green-mid);color:var(--green-mid);}
+  .btn-outline:hover{background:var(--green-pale);}
+  .btn:disabled{opacity:0.38;cursor:not-allowed;transform:none!important;}
+
+  /* SCORE CARDS */
+  .score-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:11px;}
+  .spc{border:1.5px solid var(--green-pale);border-radius:var(--radius);padding:12px;background:#fafffe;}
+  .spc.locked-card{opacity:0.58;background:#f5f5f5;pointer-events:none;}
+  .sph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .spn{font-weight:700;font-size:0.88rem;color:var(--green-deep);}
+  .si-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;}
+  .sig{display:flex;flex-direction:column;gap:2px;}
+  .sig label{font-size:0.6rem;color:var(--text-light);font-family:'DM Mono',monospace;text-transform:uppercase;}
+  .sig input{padding:5px 6px;font-size:0.83rem;}
+
+  /* STATS */
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px;margin-bottom:14px;}
+  .stat-card{background:var(--white);border-radius:var(--radius);padding:13px;box-shadow:var(--shadow);text-align:center;border-top:4px solid var(--green-light);}
+  .stat-card.gb{border-top-color:var(--gold);}
+  .stat-card.rb{border-top-color:var(--red-team);}
+  .stat-card.bb{border-top-color:var(--blue-team);}
+  .stat-value{font-family:'Playfair Display',serif;font-size:1.75rem;font-weight:900;color:var(--green-deep);}
+  .stat-label{font-size:0.64rem;color:var(--text-light);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:0.06em;margin-top:3px;}
+
+  /* BETTING */
+  .bet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(278px,1fr));gap:11px;}
+  .bet-card{border:1.5px solid var(--green-pale);border-radius:var(--radius);padding:13px;}
+  .bct{font-family:'Playfair Display',serif;font-size:0.95rem;font-weight:700;margin-bottom:3px;color:var(--green-deep);}
+  .bcd{font-size:0.7rem;color:var(--text-light);margin-bottom:11px;}
+  .bir{display:grid;grid-template-columns:1fr 82px;gap:6px;margin-bottom:7px;}
+  .ba{font-family:'DM Mono',monospace;font-size:0.71rem;font-weight:700;color:var(--gold);background:var(--gold-pale);border-radius:6px;padding:2px 6px;}
+
+  /* RESULTS */
+  .rw{background:linear-gradient(135deg,var(--gold-pale),#fff8e8);border:2px solid var(--gold);border-radius:var(--radius-lg);padding:18px;text-align:center;margin-bottom:12px;}
+  .rt{font-size:1.9rem;margin-bottom:4px;}
+  .rc{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--gold);text-transform:uppercase;letter-spacing:0.1em;}
+  .rn{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:900;color:var(--green-deep);margin:4px 0;}
+  .rd{font-size:0.79rem;color:var(--text-mid);}
+  .results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:11px;}
+
+  /* PROGRESS */
+  .pb{height:6px;background:var(--green-pale);border-radius:10px;overflow:hidden;margin-top:3px;}
+  .pf{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--green-mid),var(--green-light));transition:width 0.5s ease;}
+  .pf.gold{background:linear-gradient(90deg,var(--gold),var(--gold-light));}
+
+  /* MISC */
+  .tie-badge{background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 6px;border-radius:10px;font-size:0.64rem;font-family:'DM Mono',monospace;}
+  .alert{padding:9px 13px;border-radius:8px;font-size:0.8rem;margin-bottom:11px;}
+  .ai{background:#e8f4fd;border-left:4px solid #3182ce;color:#2b6cb0;}
+  .as{background:#e8f5e9;border-left:4px solid var(--green-mid);color:var(--green-deep);}
+  .aw{background:#fff8e1;border-left:4px solid var(--gold);color:#7c5c00;}
+  .lock-banner{background:var(--green-deep);color:var(--gold);padding:8px 13px;border-radius:8px;font-size:0.76rem;display:flex;align-items:center;gap:6px;margin-bottom:11px;font-family:'DM Mono',monospace;}
+  .day-tabs{display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap;}
+  .day-tab{background:var(--green-pale);border:none;border-radius:8px;padding:7px 13px;font-family:'Libre Baskerville',serif;font-size:0.8rem;cursor:pointer;transition:all 0.16s;color:var(--text-mid);}
+  .day-tab.active{background:var(--green-deep);color:var(--gold);font-weight:700;}
+  .pa{display:flex;justify-content:flex-end;gap:7px;margin-bottom:11px;flex-wrap:wrap;}
+  .pot-disp{background:linear-gradient(135deg,var(--green-deep),#0f2619);border-radius:var(--radius);padding:11px 15px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:6px;}
+  .pot-lbl{font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--gold);text-transform:uppercase;letter-spacing:0.08em;}
+  .pot-amt{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:900;color:var(--gold);}
+
+  /* PLAYER HOME */
+  .pss{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:70vh;padding:24px 14px;}
+  .pst{font-family:'Playfair Display',serif;font-size:clamp(1.25rem,5vw,1.9rem);font-weight:900;color:var(--green-deep);text-align:center;margin-bottom:5px;}
+  .pssub{color:var(--text-light);font-size:0.84rem;margin-bottom:22px;text-align:center;}
+  .ps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px;width:100%;max-width:760px;}
+  .ps-btn{background:var(--white);border:2px solid var(--green-pale);border-radius:var(--radius);padding:13px 10px;cursor:pointer;transition:all 0.18s;text-align:center;font-family:'Libre Baskerville',serif;box-shadow:var(--shadow);}
+  .ps-btn:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--shadow-lg);}
+  .ps-btn.sa-c{border-top:4px solid var(--red-team);}
+  .ps-btn.zim-c{border-top:4px solid var(--blue-team);}
+  .ps-name{font-weight:700;font-size:0.87rem;color:var(--green-deep);margin-bottom:4px;}
+  .phh{background:linear-gradient(135deg,var(--green-deep),#0f2619);border-radius:var(--radius-lg);padding:18px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .pav{width:52px;height:52px;border-radius:50%;border:3px solid var(--gold);background:var(--green-mid);display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0;}
+  .phn{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:900;color:var(--gold);}
+  .phm{font-size:0.75rem;color:rgba(255,255,255,0.52);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .pht{display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap;}
+  .phtb{background:var(--green-pale);border:none;border-radius:8px;padding:6px 13px;font-family:'Libre Baskerville',serif;font-size:0.79rem;cursor:pointer;transition:all 0.16s;color:var(--text-mid);}
+  .phtb.active{background:var(--green-deep);color:var(--gold);font-weight:700;}
+  .msd{border:1.5px solid var(--green-pale);border-radius:var(--radius);padding:12px;margin-bottom:9px;}
+  .msd-title{font-family:'DM Mono',monospace;font-size:0.74rem;color:var(--green-mid);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+  .msi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;}
+  .mbc{font-family:'Playfair Display',serif;font-weight:700;font-size:0.95rem;color:var(--green-deep);margin-bottom:7px;}
+  .mcb{background:var(--gold-pale);border:1.5px solid var(--gold);border-radius:8px;padding:8px 11px;font-size:0.8rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;}
+  .pg{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+  .mbad{font-family:'DM Mono',monospace;font-weight:700;color:var(--green-deep);}
+
+  /* LOADING */
+  .lo{position:fixed;inset:0;background:rgba(26,58,42,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;}
+  .ls{width:46px;height:46px;border:4px solid rgba(201,168,76,0.25);border-top-color:var(--gold);border-radius:50%;animation:spin 0.85s linear infinite;margin-bottom:14px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .lt{font-family:'Playfair Display',serif;color:var(--gold);font-size:1.05rem;}
+
+  @media(max-width:640px){
+    .header-inner{flex-direction:column;gap:7px;}
+    .nav-tabs{width:100%;}
+    .score-grid,.ps-grid{grid-template-columns:1fr 1fr;}
+    .stat-grid{grid-template-columns:1fr 1fr;}
+    .results-grid{grid-template-columns:1fr 1fr;}
+    .pg{grid-template-columns:1fr;}
+    .page{padding:11px;}
+  }
+  @media(max-width:380px){
+    .score-grid,.ps-grid,.results-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ── Firebase config persisted in localStorage ─────────────────────────────
+const CFG_KEY = 'gc_fb_cfg_v1';
+const getStoredCfg = () => { try { const r=localStorage.getItem(CFG_KEY); return r?JSON.parse(r):null; } catch{return null;} };
+const storeCfg = c => { try{localStorage.setItem(CFG_KEY,JSON.stringify(c));}catch{} };
+
+// ── 20 default players ────────────────────────────────────────────────────
+const DEFAULT_PLAYERS = [
+  {id:1, name:'SA Player 1', team:'SA', handicap:18},{id:2, name:'SA Player 2', team:'SA', handicap:14},
+  {id:3, name:'SA Player 3', team:'SA', handicap:22},{id:4, name:'SA Player 4', team:'SA', handicap:10},
+  {id:5, name:'SA Player 5', team:'SA', handicap:16},{id:6, name:'SA Player 6', team:'SA', handicap:12},
+  {id:7, name:'SA Player 7', team:'SA', handicap:20},{id:8, name:'SA Player 8', team:'SA', handicap:8},
+  {id:9, name:'SA Player 9', team:'SA', handicap:24},{id:10,name:'SA Player 10',team:'SA', handicap:15},
+  {id:11,name:'Zim Player 1', team:'Zim',handicap:18},{id:12,name:'Zim Player 2', team:'Zim',handicap:14},
+  {id:13,name:'Zim Player 3', team:'Zim',handicap:22},{id:14,name:'Zim Player 4', team:'Zim',handicap:10},
+  {id:15,name:'Zim Player 5', team:'Zim',handicap:16},{id:16,name:'Zim Player 6', team:'Zim',handicap:12},
+  {id:17,name:'Zim Player 7', team:'Zim',handicap:20},{id:18,name:'Zim Player 8', team:'Zim',handicap:8},
+  {id:19,name:'Zim Player 9', team:'Zim',handicap:24},{id:20,name:'Zim Player 10',team:'Zim',handicap:15},
+];
+const EMOJIS = ['🦁','🐆','🦊','🐻','🦅','🐊','🦓','🐘','🦈','🦏','🌍','🌿','🏔️','⚡','🎯','🔥','🌊','🦋','🎪','🏹'];
+const E = id => EMOJIS[id-1] || '⛳';
+
+const buildDefaultScores = () => {
+  const s={};
+  DEFAULT_PLAYERS.forEach(p=>{
+    s[p.id]={
+      1:{gross:'',stableford:'',handicap:String(p.handicap)},
+      2:{gross:'',stableford:'',handicap:String(p.handicap)},
+      3:{gross:'',stableford:'',handicap:String(p.handicap)},
+    };
+  });
+  return s;
+};
+
+const DEFAULT_STATE = {
+  players: DEFAULT_PLAYERS,
+  scores: buildDefaultScores(),
+  bets: {bestGolfer:{},worstGolfer:{},mostImproved:{}},
+  locked: {1:false,2:false,3:false},
+};
+
+// ── Calculations ──────────────────────────────────────────────────────────
+const calcStats = (players, scores) => players.map(p=>{
+  let sf=0,gross=0,gs=[],days=0;
+  [1,2,3].forEach(d=>{
+    const s=scores?.[p.id]?.[d];
+    if(s&&s.gross!==''&&s.stableford!==''){sf+=Number(s.stableford);gross+=Number(s.gross);gs.push(Number(s.gross));days++;}
+  });
+  return{...p,totalSF:sf,totalGross:gross,grossScores:gs,improvement:gs.length>=2?Math.max(...gs)-Math.min(...gs):null,daysPlayed:days,
+    dayScores:[1,2,3].map(d=>scores?.[p.id]?.[d]||{})};
+});
+
+const getWinners = stats=>{
+  const p=stats.filter(s=>s.daysPlayed>0);
+  if(!p.length) return{best:[],worst:[],mi:[]};
+  const mx=Math.max(...p.map(s=>s.totalSF)),mn=Math.min(...p.map(s=>s.totalSF));
+  const wi=p.filter(s=>s.improvement!==null);
+  const mxi=wi.length?Math.max(...wi.map(s=>s.improvement)):-1;
+  return{best:p.filter(s=>s.totalSF===mx),worst:p.filter(s=>s.totalSF===mn),mi:wi.filter(s=>s.improvement===mxi)};
+};
+
+const teamTotals=stats=>({
+  sa:{sf:stats.filter(s=>s.team==='SA').reduce((a,s)=>a+s.totalSF,0),g:stats.filter(s=>s.team==='SA').reduce((a,s)=>a+s.totalGross,0)},
+  zim:{sf:stats.filter(s=>s.team==='Zim').reduce((a,s)=>a+s.totalSF,0),g:stats.filter(s=>s.team==='Zim').reduce((a,s)=>a+s.totalGross,0)},
+});
+
+const totalPot=bets=>{let t=0;['bestGolfer','worstGolfer','mostImproved'].forEach(c=>Object.values(bets[c]||{}).forEach(b=>{if(b.amount)t+=Number(b.amount)||0;}));return t;};
+const fgbp=v=>v?`£${Number(v).toFixed(2)}`:'—';
+
+// ── Tiny components ───────────────────────────────────────────────────────
+const TP=({team})=><span className={team==='SA'?'team-sa':'team-zim'}>{team}</span>;
+
+// ── Firebase realtime hook ────────────────────────────────────────────────
+const useTournament = db => {
+  const [data,setData]=useState(null);
+  const [online,setOnline]=useState(true);
+
+  useEffect(()=>{
+    if(!db) return;
+    const ref=db.collection('tournament').doc('main');
+    const unsub=ref.onSnapshot(snap=>{
+      setOnline(true);
+      if(snap.exists){ setData(snap.data()); }
+      else{ ref.set(DEFAULT_STATE); setData(DEFAULT_STATE); }
+    },()=>setOnline(false));
+    return ()=>unsub();
+  },[db]);
+
+  // update accepts a flat Firestore update object (supports dot-notation fields)
+  const update=useCallback(async patch=>{
+    if(!db) return;
+    try{ await db.collection('tournament').doc('main').update(patch); }catch(e){console.error(e);}
+  },[db]);
+
+  return{data,online,update};
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// SETUP SCREEN
+// ════════════════════════════════════════════════════════════════════════════
+const SetupScreen=({onDone})=>{
+  const [f,setF]=useState({apiKey:'',projectId:''});
+  const [err,setErr]=useState('');
+  const [busy,setBusy]=useState(false);
+
+  const connect=async()=>{
+    if(!f.apiKey.trim()||!f.projectId.trim()){setErr('Both fields are required.');return;}
+    setBusy(true);setErr('');
+    try{
+      const cfg={apiKey:f.apiKey.trim(),authDomain:`${f.projectId.trim()}.firebaseapp.com`,projectId:f.projectId.trim()};
+      let app;
+      try{app=firebase.app('gc');}catch{app=firebase.initializeApp(cfg,'gc');}
+      const db=firebase.firestore(app);
+      await db.collection('tournament').doc('main').get();
+      storeCfg(cfg);onDone(db);
+    }catch{setErr('Connection failed. Double-check your API Key and Project ID, and confirm Firestore is enabled in test mode.');}
+    setBusy(false);
+  };
+
+  return(
+    <div className="setup-screen">
+      <div className="setup-card">
+        <div className="setup-logo">⛳ Golf Clubhouse</div>
+        <div className="setup-sub">Connect Firebase for real-time sync across all players' phones</div>
+
+        <div className="setup-step">
+          <div className="setup-step-num">Step 1 — Create a free Firebase project</div>
+          <p>Visit <strong>console.firebase.google.com</strong> and sign in with Google. Click <em>Add project</em>, name it anything (e.g. <em>golf-clubhouse</em>), skip Google Analytics, then click <em>Create project</em>.</p>
+        </div>
+        <div className="setup-step">
+          <div className="setup-step-num">Step 2 — Enable Firestore database</div>
+          <p>In your project sidebar: <em>Build → Firestore Database → Create database</em>. Choose <em>Start in test mode</em> and click <em>Enable</em>. This allows the app to read and write freely.</p>
+        </div>
+        <div className="setup-step">
+          <div className="setup-step-num">Step 3 — Get your API credentials</div>
+          <p>Click the <em>⚙️ gear icon → Project settings → General</em>. Scroll to <em>Your apps</em> and click <em>Add app → Web (&lt;/&gt;)</em>. Register it (any nickname). You'll see a <strong>firebaseConfig</strong> object — copy the <strong>apiKey</strong> and <strong>projectId</strong> values.</p>
+        </div>
+        <div className="setup-step">
+          <div className="setup-step-num">Step 4 — Paste below and connect</div>
+          <p>Once connected, share this HTML file (or host it on <strong>netlify.com/drop</strong>) and send the link to all players. Everyone connects to the same live database automatically.</p>
+        </div>
+
+        <div className="setup-fields">
+          <div className="form-group">
+            <label>Firebase API Key</label>
+            <input style={{border:'1.5px solid #d4e4d4',borderRadius:8,padding:'8px 11px',fontFamily:'Libre Baskerville',fontSize:'0.88rem',outline:'none'}} type="text" placeholder="AIzaSy…" value={f.apiKey} onChange={e=>setF(x=>({...x,apiKey:e.target.value}))}/>
+          </div>
+          <div className="form-group">
+            <label>Firebase Project ID</label>
+            <input style={{border:'1.5px solid #d4e4d4',borderRadius:8,padding:'8px 11px',fontFamily:'Libre Baskerville',fontSize:'0.88rem',outline:'none'}} type="text" placeholder="golf-clubhouse-12345" value={f.projectId} onChange={e=>setF(x=>({...x,projectId:e.target.value}))}/>
+          </div>
+          {err&&<div className="alert aw">{err}</div>}
+        </div>
+
+        <button className="btn btn-gold" style={{width:'100%',justifyContent:'center',padding:'12px',fontSize:'0.95rem'}} onClick={connect} disabled={busy}>
+          {busy?'Connecting…':'🔌 Connect & Launch'}
+        </button>
+        <div style={{marginTop:12,fontSize:'0.7rem',color:'var(--text-light)',textAlign:'center',fontFamily:'DM Mono',lineHeight:1.75}}>
+          Free tier · No credit card · Real-time sync across all 20 phones<br/>Your credentials are saved only in this browser
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// PLAYERS PAGE
+// ════════════════════════════════════════════════════════════════════════════
+const PlayersPage=({players,update})=>{
+  const [ed,setEd]=useState(null);
+  const [dr,setDr]=useState({});
+  const startEd=p=>{setEd(p.id);setDr({name:p.name,team:p.team,handicap:p.handicap});};
+  const save=id=>{
+    if(!dr.name.trim()) return;
+    update({players:players.map(p=>p.id===id?{...p,name:dr.name.trim(),team:dr.team,handicap:Number(dr.handicap)}:p)});
+    setEd(null);
+  };
+  const resetAll=()=>{
+    if(!window.confirm('Reset ALL data to defaults? Cannot be undone.')) return;
+    update({players:DEFAULT_PLAYERS,scores:buildDefaultScores(),bets:{bestGolfer:{},worstGolfer:{},mostImproved:{}},locked:{1:false,2:false,3:false}});
+  };
+  const renderTeam=(tp,team)=>(
+    <div className="card" key={team}>
+      <div className="card-title"><TP team={team}/> Team {team} <span className="section-badge">{tp.length} players</span></div>
+      <div style={{overflowX:'auto'}}>
+        <table className="data-table">
+          <thead><tr><th>#</th><th>Name</th><th>Team</th><th>HCP</th><th>Action</th></tr></thead>
+          <tbody>{tp.map((p,i)=>(
+            <tr key={p.id}>
+              <td className="rank">{i+1}</td>
+              <td>{ed===p.id?<input value={dr.name} onChange={e=>setDr(d=>({...d,name:e.target.value}))} style={{width:130}}/>:<strong>{E(p.id)} {p.name}</strong>}</td>
+              <td>{ed===p.id?<select value={dr.team} onChange={e=>setDr(d=>({...d,team:e.target.value}))} style={{width:72}}><option>SA</option><option>Zim</option></select>:<TP team={p.team}/>}</td>
+              <td>{ed===p.id?<input type="number" value={dr.handicap} onChange={e=>setDr(d=>({...d,handicap:e.target.value}))} style={{width:62}} min="0" max="54"/>:<span style={{fontFamily:'DM Mono',fontWeight:700}}>{p.handicap}</span>}</td>
+              <td>{ed===p.id?<><button className="btn btn-primary btn-sm" onClick={()=>save(p.id)}>Save</button>{' '}<button className="btn btn-sm btn-outline" onClick={()=>setEd(null)}>✕</button></> :<button className="btn btn-sm btn-outline" onClick={()=>startEd(p)}>✏️</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+  return(
+    <div className="page">
+      <div className="pa"><button className="btn btn-danger btn-sm" onClick={resetAll}>🗑️ Reset All</button></div>
+      <div className="alert ai">Edit names, teams &amp; handicaps here — or players can update themselves from their personal home page.</div>
+      {renderTeam(players.filter(p=>p.team==='SA'),'SA')}
+      {renderTeam(players.filter(p=>p.team==='Zim'),'Zim')}
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// SCORES PAGE (admin — all players)
+// ════════════════════════════════════════════════════════════════════════════
+const ScoresPage=({players,scores,locked,update})=>{
+  const [day,setDay]=useState(1);
+  const [local,setLocal]=useState(scores||{});
+  const [errs,setErrs]=useState({});
+  const timer=useRef(null);
+  useEffect(()=>setLocal(scores||{}),[scores]);
+
+  const upd=(pid,f,v)=>{
+    if(locked[day]) return;
+    const nx={...local,[pid]:{...local[pid],[day]:{...local[pid]?.[day],[f]:v}}};
+    setLocal(nx);setErrs(e=>({...e,[`${pid}-${f}`]:false}));
+    clearTimeout(timer.current);
+    timer.current=setTimeout(()=>update({scores:nx}),1100);
+  };
+  const lockDay=()=>{
+    const e={};
+    players.forEach(p=>{['gross','stableford','handicap'].forEach(f=>{const v=local[p.id]?.[day]?.[f];if(v!==''&&v!==undefined&&(isNaN(Number(v))||Number(v)<0))e[`${p.id}-${f}`]=true;});});
+    if(Object.keys(e).length){setErrs(e);return;}
+    if(!window.confirm(`Lock Day ${day}?`)) return;
+    update({[`locked.${day}`]:true});
+  };
+
+  return(
+    <div className="page">
+      <div className="day-tabs">{[1,2,3].map(d=><button key={d} className={`day-tab ${day===d?'active':''}`} onClick={()=>setDay(d)}>{locked[d]?'🔒':''} Day {d}</button>)}</div>
+      {locked[day]
+        ?<div className="lock-banner">🔒 Day {day} locked <button className="btn btn-sm btn-gold" style={{marginLeft:'auto'}} onClick={()=>{if(window.confirm(`Unlock Day ${day}?`))update({[`locked.${day}`]:false});}}>Unlock</button></div>
+        :<div className="alert ai">Scores auto-save as you type. Lock the day when all scores are in.</div>}
+      <div className="score-grid">
+        {players.map(p=>{
+          const s=local[p.id]?.[day]||{gross:'',stableford:'',handicap:String(p.handicap)};
+          return(
+            <div key={p.id} className={`spc ${locked[day]?'locked-card':''}`}>
+              <div className="sph"><span className="spn">{E(p.id)} {p.name}</span><TP team={p.team}/></div>
+              <div className="si-grid">
+                {['gross','stableford','handicap'].map(f=>(
+                  <div key={f} className="sig">
+                    <label>{f==='stableford'?'SF Pts':f[0].toUpperCase()+f.slice(1)}</label>
+                    <input type="number" value={s[f]||''} onChange={e=>upd(p.id,f,e.target.value)} disabled={!!locked[day]} className={errs[`${p.id}-${f}`]?'err':''} placeholder={f==='gross'?'85':f==='stableford'?'32':String(p.handicap)}/>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!locked[day]&&<div style={{display:'flex',justifyContent:'flex-end',marginTop:10}}><button className="btn btn-gold" onClick={lockDay}>🔒 Lock Day {day}</button></div>}
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// LEADERBOARD
+// ════════════════════════════════════════════════════════════════════════════
+const LeaderboardPage=({players,scores})=>{
+  const stats=calcStats(players,scores||{});
+  const{best,worst,mi}=getWinners(stats);
+  const tt=teamTotals(stats);
+  const sorted=[...stats].sort((a,b)=>b.totalSF-a.totalSF);
+  const mg=Math.max(...sorted.map(s=>s.totalGross||0),1);
+
+  const csv=()=>{
+    const rows=[['Name','Team','HCP','SF Total','Gross Total','Improvement','Days']];
+    sorted.forEach(s=>rows.push([s.name,s.team,s.handicap,s.totalSF,s.totalGross,s.improvement??'N/A',s.daysPlayed]));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='golf_results.csv';a.click();
+  };
+
+  return(
+    <div className="page">
+      <div className="pa"><button className="btn btn-outline btn-sm" onClick={csv}>📥 Export CSV</button></div>
+      <div className="stat-grid">
+        <div className="stat-card"><div className="stat-value">{stats.reduce((a,s)=>a+s.totalSF,0)}</div><div className="stat-label">Total SF Pts</div></div>
+        <div className="stat-card gb"><div className="stat-value" style={{color:'var(--gold)',fontSize:'1.15rem'}}>{best?.length?best[0].name:'—'}</div><div className="stat-label">🏆 Best Golfer</div></div>
+        <div className="stat-card rb"><div className="stat-value" style={{color:'var(--red-team)',fontSize:'1.35rem'}}>{tt.sa.sf}</div><div className="stat-label">🇿🇦 SA Total SF</div></div>
+        <div className="stat-card bb"><div className="stat-value" style={{color:'var(--blue-team)',fontSize:'1.35rem'}}>{tt.zim.sf}</div><div className="stat-label">🇿🇼 Zim Total SF</div></div>
+      </div>
+      <div className="card">
+        <div className="card-title">🏌️ Leaderboard</div>
+        <div style={{overflowX:'auto'}}>
+          <table className="data-table">
+            <thead><tr><th>Pos</th><th>Player</th><th>Team</th><th>D1</th><th>D2</th><th>D3</th><th>SF</th><th>Gross</th><th>Imp</th><th></th></tr></thead>
+            <tbody>
+              {sorted.map((s,i)=>{
+                const tied=sorted.filter(x=>x.totalSF===s.totalSF).length>1&&s.totalSF>0;
+                return(
+                  <tr key={s.id} className={i===0&&s.daysPlayed>0?'hl-gold':''}>
+                    <td className={`rank r${i+1}`}>{i+1}</td>
+                    <td><strong>{E(s.id)} {s.name}</strong></td>
+                    <td><TP team={s.team}/></td>
+                    {[0,1,2].map(di=><td key={di} style={{fontFamily:'DM Mono',textAlign:'center'}}>{s.dayScores[di]?.stableford||'—'}</td>)}
+                    <td style={{fontFamily:'DM Mono',fontWeight:700}}>{s.totalSF||'—'}{tied&&<span className="tie-badge" style={{marginLeft:3}}>TIE</span>}</td>
+                    <td style={{fontFamily:'DM Mono',textAlign:'center'}}>{s.totalGross||'—'}</td>
+                    <td style={{fontFamily:'DM Mono',textAlign:'center',color:'var(--green-mid)'}}>{s.improvement!==null?`↓${s.improvement}`:'—'}</td>
+                    <td>{best?.find(b=>b.id===s.id)&&'🏆'}{worst?.find(b=>b.id===s.id)&&'💀'}{mi?.find(b=>b.id===s.id)&&'📈'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-title">📊 Gross Score Distribution</div>
+        {sorted.filter(s=>s.daysPlayed>0).map(s=>(
+          <div key={s.id} style={{marginBottom:8}}>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:'0.74rem',marginBottom:2}}><span><strong>{s.name}</strong> <TP team={s.team}/></span><span style={{fontFamily:'DM Mono'}}>{s.totalGross}</span></div>
+            <div className="pb"><div className="pf" style={{width:`${(s.totalGross/mg)*100}%`}}/></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// BETS PAGE
+// ════════════════════════════════════════════════════════════════════════════
+const BetsPage=({players,bets,update})=>{
+  const [nm,setNm]=useState('');
+  const [picks,setPicks]=useState({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  const [amts,setAmts]=useState({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  const CATS=[{key:'bestGolfer',label:'🏆 Best Golfer',desc:'Highest total Stableford'},{key:'worstGolfer',label:'💀 Worst Golfer',desc:'Lowest total Stableford'},{key:'mostImproved',label:'📈 Most Improved',desc:'Biggest gross score drop'}];
+  const pot=totalPot(bets||{});
+
+  const place=()=>{
+    if(!nm.trim()){alert('Enter your name.');return;}
+    const n=nm.trim();
+    const upd={...bets};
+    CATS.forEach(({key})=>{if(picks[key])upd[key]={...upd[key],[n]:{playerId:Number(picks[key]),amount:amts[key]}};});
+    update({bets:upd});
+    alert(`Bets saved for ${n}!`);
+    setNm('');setPicks({bestGolfer:'',worstGolfer:'',mostImproved:''});setAmts({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  };
+
+  const del=(cat,name)=>{
+    if(!window.confirm(`Remove ${name}'s bet?`)) return;
+    const upd={...bets,[cat]:{...bets[cat]}};delete upd[cat][name];update({bets:upd});
+  };
+
+  return(
+    <div className="page">
+      <div className="pot-disp"><div><div className="pot-lbl">Total Prize Pot</div><div className="pot-amt">£{pot.toFixed(2)}</div></div><div style={{color:'rgba(255,255,255,0.38)',fontSize:'0.7rem',fontFamily:'DM Mono'}}>All categories</div></div>
+      <div className="card">
+        <div className="card-title">🎰 Place a Bet</div>
+        <div className="form-group" style={{marginBottom:13}}><label>Your Name</label><input type="text" placeholder="Enter your name…" value={nm} onChange={e=>setNm(e.target.value)}/></div>
+        <div className="bet-grid">
+          {CATS.map(({key,label,desc})=>(
+            <div key={key} className="bet-card">
+              <div className="bct">{label}</div><div className="bcd">{desc}</div>
+              <div className="bir">
+                <div className="form-group"><label>Pick</label>
+                  <select value={picks[key]} onChange={e=>setPicks(p=>({...p,[key]:e.target.value}))}>
+                    <option value=''>— choose —</option>
+                    {players.map(p=><option key={p.id} value={p.id}>{E(p.id)} {p.name} ({p.team})</option>)}
+                  </select>
+                </div>
+                <div className="form-group"><label>£ Amount</label><div className="cur-wrap"><span className="sym">£</span><input type="number" min="0" step="0.01" placeholder="0" value={amts[key]} onChange={e=>setAmts(a=>({...a,[key]:e.target.value}))}/></div></div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{display:'flex',justifyContent:'flex-end',marginTop:11}}><button className="btn btn-gold" onClick={place}>💾 Save My Bets</button></div>
+      </div>
+      {CATS.map(({key,label})=>{
+        const cb=Object.entries(bets?.[key]||{});if(!cb.length) return null;
+        const cp=cb.reduce((a,[,b])=>a+(Number(b.amount)||0),0);
+        return(
+          <div className="card" key={key}>
+            <div className="card-title">{label} <span className="section-badge">Pot £{cp.toFixed(2)}</span></div>
+            <div style={{overflowX:'auto'}}>
+              <table className="data-table">
+                <thead><tr><th>Bettor</th><th>Pick</th><th>Amount</th><th></th></tr></thead>
+                <tbody>{cb.map(([name,b])=>{const pl=players.find(p=>p.id===b.playerId);return(
+                  <tr key={name}><td><strong>{name}</strong></td><td>{pl?<>{E(pl.id)} {pl.name} <TP team={pl.team}/></>:'?'}</td><td><span className="ba">{fgbp(b.amount)}</span></td><td><button className="btn btn-danger btn-sm" onClick={()=>del(key,name)}>×</button></td></tr>
+                );})}</tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// RESULTS PAGE
+// ════════════════════════════════════════════════════════════════════════════
+const ResultsPage=({players,scores,bets,locked})=>{
+  const stats=calcStats(players,scores||{});
+  const{best,worst,mi}=getWinners(stats);
+  const allLocked=locked[1]&&locked[2]&&locked[3];
+  const pot=totalPot(bets||{});
+
+  const W=(title,emoji,winners,detail)=>{
+    if(!winners?.length) return<div className="card" style={{textAlign:'center',padding:24}}><div style={{fontSize:'1.75rem',marginBottom:4}}>{emoji}</div><div style={{fontFamily:'Playfair Display',fontSize:'0.95rem',color:'var(--text-light)'}}>{title} — No data yet</div></div>;
+    return(
+      <div className="rw">
+        <div className="rt">{emoji}</div><div className="rc">{title}</div>
+        {winners.length>1&&<span className="tie-badge" style={{display:'inline-block',marginBottom:4}}>TIE</span>}
+        {winners.map(w=><div key={w.id}><div className="rn">{E(w.id)} {w.name}</div><div style={{marginBottom:3}}><TP team={w.team}/></div></div>)}
+        <div className="rd">{detail(winners)}</div>
+      </div>
+    );
+  };
+
+  const BR=(catKey,label,winners)=>{
+    const cb=Object.entries(bets?.[catKey]||{});if(!cb.length) return null;
+    const wids=(winners||[]).map(w=>w.id);
+    const cp=cb.reduce((a,[,b])=>a+(Number(b.amount)||0),0);
+    const wins=cb.filter(([,b])=>wids.includes(b.playerId));
+    const share=wins.length?cp/wins.length:0;
+    return(
+      <div className="card">
+        <div className="card-title">{label} — Bets <span className="section-badge">Pot £{cp.toFixed(2)}</span></div>
+        <div style={{overflowX:'auto'}}>
+          <table className="data-table">
+            <thead><tr><th>Bettor</th><th>Picked</th><th>Staked</th><th>Result</th><th>Payout</th></tr></thead>
+            <tbody>{cb.map(([name,b])=>{const pl=players.find(p=>p.id===b.playerId);const won=wids.includes(b.playerId);return(
+              <tr key={name}><td><strong>{name}</strong></td><td>{pl?<>{E(pl.id)} {pl.name}</>:'?'}</td><td><span className="ba">{fgbp(b.amount)}</span></td>
+              <td style={{fontFamily:'DM Mono',fontWeight:700,color:won?'var(--green-mid)':'#e53e3e'}}>{allLocked?(won?'✅ WIN':'❌ LOSS'):'⏳'}</td>
+              <td style={{fontFamily:'DM Mono',fontWeight:700,color:'var(--gold)'}}>{allLocked&&won?fgbp(share):'—'}</td></tr>
+            );})}</tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  return(
+    <div className="page">
+      {!allLocked&&<div className="alert aw">⚠️ Lock all 3 days to finalise results.</div>}
+      {allLocked&&<div className="alert as">🏁 Tournament complete! Official results below.</div>}
+      {pot>0&&<div className="pot-disp" style={{marginBottom:12}}><div><div className="pot-lbl">Grand Prize Pot</div><div className="pot-amt">£{pot.toFixed(2)}</div></div></div>}
+      <div className="results-grid">
+        {W('Best Golfer','🏆',best,w=>`${w[0].totalSF} Stableford pts`)}
+        {W('Worst Golfer','💀',worst,w=>`${w[0].totalSF} Stableford pts`)}
+        {W('Most Improved','📈',mi,w=>w[0].grossScores.length?`${Math.max(...w[0].grossScores)}→${Math.min(...w[0].grossScores)} (↓${w[0].improvement} strokes)`:'')}
+      </div>
+      <div className="card">
+        <div className="card-title">📊 Improvement Breakdown</div>
+        {stats.filter(s=>s.improvement!==null).sort((a,b)=>b.improvement-a.improvement).map(s=>(
+          <div key={s.id} style={{marginBottom:9}}>
+            <div style={{display:'flex',justifyContent:'space-between',marginBottom:2,flexWrap:'wrap',gap:3}}>
+              <span><strong>{s.name}</strong> <TP team={s.team}/></span>
+              <span style={{fontFamily:'DM Mono',fontWeight:700,color:'var(--green-mid)'}}>↓{s.improvement}</span>
+            </div>
+            <div style={{fontSize:'0.71rem',color:'var(--text-light)',fontFamily:'DM Mono',marginBottom:2}}>{s.grossScores.join('→')} | Δ{s.improvement}</div>
+            <div className="pb"><div className="pf gold" style={{width:`${Math.min(s.improvement*5,100)}%`}}/></div>
+          </div>
+        ))}
+        {!stats.find(s=>s.improvement!==null)&&<div style={{color:'var(--text-light)',fontSize:'0.82rem'}}>No multi-round data yet.</div>}
+      </div>
+      {BR('bestGolfer','🏆 Best Golfer',best)}
+      {BR('worstGolfer','💀 Worst Golfer',worst)}
+      {BR('mostImproved','📈 Most Improved',mi)}
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// PLAYER SELECT
+// ════════════════════════════════════════════════════════════════════════════
+const PlayerSelect=({players,onSelect})=>(
+  <div className="pss">
+    <div className="pst">⛳ Who are you?</div>
+    <div className="pssub">Tap your name to open your personal home page</div>
+    <div className="ps-grid">
+      {players.map(p=>(
+        <button key={p.id} className={`ps-btn ${p.team==='SA'?'sa-c':'zim-c'}`} onClick={()=>onSelect(p.id)}>
+          <div style={{fontSize:'1.7rem',marginBottom:4}}>{E(p.id)}</div>
+          <div className="ps-name">{p.name}</div>
+          <div style={{marginBottom:3}}><TP team={p.team}/></div>
+          <div style={{fontFamily:'DM Mono',fontSize:'0.72rem',color:'var(--text-light)'}}>HCP {p.handicap}</div>
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+// ════════════════════════════════════════════════════════════════════════════
+// PLAYER HOME
+// ════════════════════════════════════════════════════════════════════════════
+const PlayerHome=({pid,players,scores,bets,locked,update})=>{
+  const [sub,setSub]=useState('overview');
+  const [profDr,setProfDr]=useState(null);
+  const [picks,setPicks]=useState({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  const [amts,setAmts]=useState({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  const [saved,setSaved]=useState(false);
+  const [local,setLocal]=useState(scores||{});
+  const timer=useRef(null);
+  useEffect(()=>setLocal(scores||{}),[scores]);
+
+  const player=players.find(p=>p.id===pid);
+  if(!player) return null;
+
+  const stats=calcStats(players,scores||{});
+  const me=stats.find(s=>s.id===pid);
+  const sorted=[...stats].sort((a,b)=>b.totalSF-a.totalSF);
+  const rank=sorted.findIndex(s=>s.id===pid)+1;
+  const{best,worst,mi}=getWinners(stats);
+
+  const saveProf=()=>{
+    if(!profDr.name.trim()) return;
+    update({players:players.map(p=>p.id===pid?{...p,...profDr,handicap:Number(profDr.handicap)}:p)});
+    setProfDr(null);
+  };
+
+  const updScore=(day,f,v)=>{
+    if(locked[day]) return;
+    const nx={...local,[pid]:{...local[pid],[day]:{...local[pid]?.[day],[f]:v}}};
+    setLocal(nx);clearTimeout(timer.current);
+    timer.current=setTimeout(()=>update({scores:nx}),1100);
+  };
+
+  const myName=player.name;
+  const myBets={bestGolfer:bets?.bestGolfer?.[myName]||null,worstGolfer:bets?.worstGolfer?.[myName]||null,mostImproved:bets?.mostImproved?.[myName]||null};
+  const CATS=[{key:'bestGolfer',label:'🏆 Best Golfer',desc:'Highest Stableford'},{key:'worstGolfer',label:'💀 Worst Golfer',desc:'Lowest Stableford'},{key:'mostImproved',label:'📈 Most Improved',desc:'Biggest gross drop'}];
+
+  const saveBets=()=>{
+    const upd={...bets};
+    CATS.forEach(({key})=>{if(picks[key])upd[key]={...upd[key],[myName]:{playerId:Number(picks[key]),amount:amts[key]}};});
+    update({bets:upd});setSaved(true);setTimeout(()=>setSaved(false),3000);
+    setPicks({bestGolfer:'',worstGolfer:'',mostImproved:''});setAmts({bestGolfer:'',worstGolfer:'',mostImproved:''});
+  };
+
+  const TABS=[{id:'overview',icon:'🏠',label:'Overview'},{id:'scores',icon:'✏️',label:'My Scores'},{id:'bets',icon:'🎰',label:'My Bets'},{id:'profile',icon:'👤',label:'Profile'}];
+
+  return(
+    <div className="page" style={{paddingTop:12}}>
+      <div className="phh">
+        <div className="pav">{E(player.id)}</div>
+        <div>
+          <div className="phn">{player.name}</div>
+          <div className="phm"><TP team={player.team}/><span>HCP {player.handicap}</span>{me.daysPlayed>0&&<span>Rank #{rank}/{players.length}</span>}</div>
+        </div>
+        {me.daysPlayed>0&&<div style={{marginLeft:'auto',textAlign:'right'}}><div style={{fontFamily:'Playfair Display',fontSize:'1.6rem',fontWeight:900,color:'var(--gold)'}}>{me.totalSF}</div><div style={{fontFamily:'DM Mono',fontSize:'0.62rem',color:'rgba(255,255,255,0.42)',textTransform:'uppercase'}}>SF Pts</div></div>}
+      </div>
+
+      <div className="pht">{TABS.map(t=><button key={t.id} className={`phtb ${sub===t.id?'active':''}`} onClick={()=>setSub(t.id)}>{t.icon} {t.label}</button>)}</div>
+
+      {sub==='overview'&&(
+        <>
+          <div className="stat-grid">
+            <div className="stat-card gb"><div className="stat-value">#{rank}</div><div className="stat-label">Rank</div></div>
+            <div className="stat-card"><div className="stat-value">{me.totalSF||'—'}</div><div className="stat-label">Total SF</div></div>
+            <div className="stat-card"><div className="stat-value">{me.totalGross||'—'}</div><div className="stat-label">Total Gross</div></div>
+            <div className="stat-card"><div className="stat-value">{me.improvement!==null?`↓${me.improvement}`:'—'}</div><div className="stat-label">Improvement</div></div>
+          </div>
+          <div className="card">
+            <div className="card-title">📋 My Rounds</div>
+            {[1,2,3].map(d=>{const s=scores?.[player.id]?.[d]||{};const has=s.gross!==''||s.stableford!=='';return(
+              <div key={d} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',borderBottom:'1px solid var(--green-pale)',flexWrap:'wrap',gap:4}}>
+                <span style={{fontFamily:'DM Mono',fontWeight:700,color:'var(--green-mid)',fontSize:'0.76rem'}}>DAY {d} {locked[d]?'🔒':''}</span>
+                {has?<span style={{fontFamily:'DM Mono',fontSize:'0.8rem'}}>Gross <strong>{s.gross}</strong> · SF <strong>{s.stableford}</strong> · HCP <strong>{s.handicap}</strong></span>
+                    :<span style={{color:'var(--text-light)',fontSize:'0.78rem'}}>Not entered yet</span>}
+              </div>
+            );})}
+          </div>
+          <div className="card">
+            <div className="card-title">🏆 Category Status</div>
+            {[{label:'Best Golfer 🏆',arr:best},{label:'Worst Golfer 💀',arr:worst},{label:'Most Improved 📈',arr:mi}].map(({label,arr})=>{
+              const leading=arr?.find(w=>w.id===pid);
+              return<div key={label} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'7px 0',borderBottom:'1px solid var(--green-pale)'}}>
+                <span style={{fontSize:'0.82rem'}}>{label}</span>
+                <span style={{fontFamily:'DM Mono',fontSize:'0.74rem',fontWeight:700,color:leading?'var(--green-mid)':'var(--text-light)'}}>{leading?'✅ YOU LEAD':'—'}</span>
+              </div>;
+            })}
+          </div>
+        </>
+      )}
+
+      {sub==='scores'&&(
+        <div className="card">
+          <div className="card-title">✏️ My Round Scores</div>
+          <div className="alert ai">Scores save automatically. Locked days cannot be edited.</div>
+          {[1,2,3].map(d=>{const s=local[player.id]?.[d]||{gross:'',stableford:'',handicap:String(player.handicap)};return(
+            <div key={d} className={`msd ${locked[d]?'locked-card':''}`}>
+              <div className="msd-title">Day {d} {locked[d]&&<span style={{color:'#e53e3e'}}>🔒 Locked</span>}</div>
+              <div className="msi">
+                {['gross','stableford','handicap'].map(f=>(
+                  <div key={f} className="sig"><label>{f==='stableford'?'SF Points':f[0].toUpperCase()+f.slice(1)}</label>
+                    <input type="number" value={s[f]||''} onChange={e=>updScore(d,f,e.target.value)} disabled={!!locked[d]} placeholder={f==='gross'?'85':f==='stableford'?'32':String(player.handicap)}/></div>
+                ))}
+              </div>
+            </div>
+          );})}
+        </div>
+      )}
+
+      {sub==='bets'&&(
+        <>
+          {saved&&<div className="alert as">✅ Bets saved!</div>}
+          {CATS.map(({key,label,desc})=>{
+            const ex=myBets[key];const ep=ex?players.find(p=>p.id===ex.playerId):null;
+            return(
+              <div className="card" key={key} style={{marginBottom:11}}>
+                <div className="mbc">{label}</div>
+                <div style={{fontSize:'0.7rem',color:'var(--text-light)',marginBottom:8}}>{desc}</div>
+                {ex&&<div className="mcb"><span>Current: <strong>{ep?E(ep.id)+' '+ep.name:'?'}</strong></span><span className="mbad">{fgbp(ex.amount)}</span></div>}
+                <div className="bir">
+                  <div className="form-group"><label>{ex?'Change pick':'Pick a player'}</label>
+                    <select value={picks[key]} onChange={e=>setPicks(p=>({...p,[key]:e.target.value}))}>
+                      <option value=''>— choose —</option>
+                      {players.map(p=><option key={p.id} value={p.id}>{E(p.id)} {p.name} ({p.team})</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group"><label>£ Amount</label><div className="cur-wrap"><span className="sym">£</span><input type="number" min="0" step="0.01" placeholder="0" value={amts[key]} onChange={e=>setAmts(a=>({...a,[key]:e.target.value}))}/></div></div>
+                </div>
+              </div>
+            );
+          })}
+          <div style={{display:'flex',justifyContent:'flex-end'}}><button className="btn btn-gold" onClick={saveBets}>💾 Save My Bets</button></div>
+        </>
+      )}
+
+      {sub==='profile'&&(
+        <div className="card">
+          <div className="card-title">👤 My Profile</div>
+          {profDr===null?(
+            <>
+              <div style={{display:'flex',gap:16,marginBottom:16,flexWrap:'wrap'}}>
+                {[['Name',player.name],['Team',null],['Handicap',player.handicap]].map(([lbl,val])=>(
+                  <div key={lbl} style={{flex:1,minWidth:130}}>
+                    <div style={{fontSize:'0.68rem',color:'var(--text-light)',fontFamily:'DM Mono',textTransform:'uppercase',marginBottom:3}}>{lbl}</div>
+                    {lbl==='Team'?<TP team={player.team}/>:<div style={{fontFamily:lbl==='Handicap'?'DM Mono':'Playfair Display',fontWeight:700,fontSize:lbl==='Handicap'?'1rem':'1.1rem'}}>{val}</div>}
+                  </div>
+                ))}
+              </div>
+              <button className="btn btn-primary" onClick={()=>setProfDr({name:player.name,team:player.team,handicap:player.handicap})}>✏️ Edit Profile</button>
+            </>
+          ):(
+            <>
+              <div className="pg" style={{marginBottom:13}}>
+                <div className="form-group"><label>Name</label><input type="text" value={profDr.name} onChange={e=>setProfDr(d=>({...d,name:e.target.value}))}/></div>
+                <div className="form-group"><label>Team</label><select value={profDr.team} onChange={e=>setProfDr(d=>({...d,team:e.target.value}))}><option>SA</option><option>Zim</option></select></div>
+                <div className="form-group"><label>Handicap</label><input type="number" min="0" max="54" value={profDr.handicap} onChange={e=>setProfDr(d=>({...d,handicap:e.target.value}))}/></div>
+              </div>
+              <div style={{display:'flex',gap:7}}><button className="btn btn-primary" onClick={saveProf}>💾 Save</button><button className="btn btn-outline" onClick={()=>setProfDr(null)}>Cancel</button></div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// ROOT APP
+// ════════════════════════════════════════════════════════════════════════════
+const App=()=>{
+  const [db,setDb]=useState(null);
+  const [tab,setTab]=useState('leaderboard');
+  const [selPlayer,setSelPlayer]=useState(null);
+  const{data,online,update}=useTournament(db);
+
+  // Auto-connect from stored config
+  useEffect(()=>{
+    const cfg=getStoredCfg();
+    if(!cfg) return;
+    try{
+      let app;try{app=firebase.app('gc');}catch{app=firebase.initializeApp(cfg,'gc');}
+      setDb(firebase.firestore(app));
+    }catch(e){console.error('Auto-connect:',e);}
+  },[]);
+
+  if(!db) return<SetupScreen onDone={setDb}/>;
+  if(!data) return<div className="lo"><div className="ls"/><div className="lt">Connecting to Clubhouse…</div></div>;
+
+  const{players,scores,bets,locked}=data;
+  const TABS=[
+    {id:'players',label:'Players',icon:'👥'},{id:'scores',label:'Scores',icon:'✏️'},
+    {id:'leaderboard',label:'Leaderboard',icon:'🏅'},{id:'bets',label:'Bets',icon:'🎰'},
+    {id:'results',label:'Results',icon:'🏁'},{id:'myhome',label:'My Home',icon:'⛳'},
+  ];
+
+  return(
+    <>
+      <header className="app-header">
+        <div className="header-inner">
+          <div className="app-title">
+            ⛳ Golf Clubhouse
+            <span className={`sync-dot ${online?'':'offline'}`} title={online?'Live':'Offline'}/>
+          </div>
+          <nav className="nav-tabs">
+            {TABS.map(t=>(
+              <button key={t.id} className={`nav-tab ${tab===t.id?'active':''}`} onClick={()=>{setTab(t.id);if(t.id!=='myhome')setSelPlayer(null);}}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <div style={{background:'var(--cream)',flex:1}}>
+        <div className="main-content">
+          {tab==='players'    &&<PlayersPage     players={players} update={update}/>}
+          {tab==='scores'     &&<ScoresPage      players={players} scores={scores} locked={locked} update={update}/>}
+          {tab==='leaderboard'&&<LeaderboardPage players={players} scores={scores}/>}
+          {tab==='bets'       &&<BetsPage        players={players} bets={bets} update={update}/>}
+          {tab==='results'    &&<ResultsPage     players={players} scores={scores} bets={bets} locked={locked}/>}
+          {tab==='myhome'     &&(
+            selPlayer
+              ?<><div style={{padding:'10px 18px 0'}}><button className="btn btn-outline btn-sm" onClick={()=>setSelPlayer(null)}>← Back</button></div>
+                <PlayerHome pid={selPlayer} players={players} scores={scores} bets={bets} locked={locked} update={update}/></>
+              :<PlayerSelect players={players} onSelect={setSelPlayer}/>
+          )}
+        </div>
+      </div>
+      <footer style={{background:'var(--green-deep)',borderTop:'2px solid var(--gold)',padding:'8px 16px',textAlign:'center',color:'rgba(255,255,255,0.28)',fontSize:'0.67rem',fontFamily:'DM Mono'}}>
+        ⛳ Golf Clubhouse · SA vs Zim · {online?'🟢 Live sync active':'🔴 Offline'} · Powered by Firebase
+      </footer>
+    </>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
